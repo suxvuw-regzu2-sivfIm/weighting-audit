@@ -1,141 +1,515 @@
+
 # weighting-audit
 
-**版本 0.1.2（待发布补丁版）｜电池容量预测评价单位敏感性审计**
+**版本 0.1.2｜锂离子电池容量预测的评价单位敏感性审计工具**
 
 [English](README.md) | [简体中文](README_中文.md)
 
-`weighting-audit` 是一个开源 Python 工具，用于对**同一批独立测试记录**上的两组预测进行事后评价：一组不使用已测量容量历史，另一组使用容量历史。工具计算逐记录 MAE 和电芯等权 MAE，并判断两种口径下的误差变化是否发生方向反转。
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24642344.svg)](https://doi.org/10.5281/zenodo.24642344)
 
-**公开范围：** 当前仓库只包含审计工具、自动化测试及部分 KIT 派生预测示例，**不包含**从 KIT 原始数据重建、模型训练、完整层级重采样、Stanford 外部验证及全部论文制图的完整流程。
+## 1. 工具简介
 
-## 仓库、版本与 DOI
+`weighting-audit` 是一个开源 Python 科研工具，用于检验评价单位的选择如何影响电池容量预测模型的性能比较。
 
-- GitHub：https://github.com/suxvuw-regzu2-sivfIm/weighting-audit
-- 软件源码许可：[MIT](LICENSE)；示例预测记录须另外遵守来源数据的许可，详见 [数据来源说明](DATA_PROVENANCE.md)。
-- 本次待发布补丁：**v0.1.2**（修复公开仓库测试引用缺失文件的问题，并统一说明文档）。
-- 已归档历史版本：[v0.1.1 GitHub Release](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.1)。
-- v0.1.1 版本 DOI：[10.5281/zenodo.24641678](https://doi.org/10.5281/zenodo.24641678)。
-- **v0.1.2 DOI：尚未生成。不能用 v0.1.1 的 DOI 冒充新版 DOI。**
+工具接收同一批测试记录上的两组配对预测结果：
 
-作者：**Jialong Zhou（周佳龙）、Long Lin（林珑）**。通讯作者：**Long Lin**，邮箱 `linlongprofessor@outlook.com`。
+- **基线预测：** 不使用已测量的容量历史。
+- **历史预测：** 加入此前已测量的容量历史。
 
-## 为什么需要两种评价单位？
+程序计算逐记录平均绝对误差（MAE）和电芯等权 MAE，报告加入容量历史后的配对误差变化，并识别两种评价单位下是否发生方向反转。
 
-电池老化数据通常含有多只物理电芯的重复测量，且各电芯观测记录数不同。逐记录评价使记录较多的电芯影响更大；电芯等权评价先在每芯内取平均，再对全部电芯等权平均。两种方法对应不同的评价目标，并不天然存在唯一正确的选择。
+本工具不依赖具体预测算法，不负责重新训练或优化模型。
 
-本工具同时报告两种结果。**方向反转只是描述性发现，并不自动表示统计显著、数据泄漏或因果关系。**
+## 2. 仓库、版本与 DOI
 
-## 安装
+| 项目 | 信息 |
+|---|---|
+| 软件名称 | weighting-audit |
+| 当前正式版本 | v0.1.2 |
+| GitHub 仓库 | [weighting-audit](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit) |
+| 正式发布版本 | [GitHub Release v0.1.2](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.2) |
+| Zenodo 版本 DOI | [10.5281/zenodo.24642344](https://doi.org/10.5281/zenodo.24642344) |
+| Python 版本要求 | 3.10 或更高 |
+| 软件许可证 | MIT |
+| 自动化测试 | Python 3.10、3.11、3.12 |
 
-要求 **Python 3.10 或更新版本**。
+上述 DOI 对应已经归档的 v0.1.2 软件版本。
+
+历史版本 v0.1.1 保留在 [GitHub](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.1) 和 [Zenodo](https://doi.org/10.5281/zenodo.24641678)。
+
+v0.1.2 主要修复了公开仓库的测试文件依赖和说明文档问题，增加了持续集成测试。
+
+## 3. 研究背景
+
+电池老化数据通常包含多个物理电芯的重复测量记录。
+
+由于实验计划、老化持续时间和数据可用性存在差异，不同电芯提供的有效测试记录数可能不相同。
+
+因此，两种合理的误差聚合方法可能回答不同的科学问题。
+
+**逐记录加权评价：** 每条测试记录权重相同。记录较多的电芯对最终误差贡献更大。
+
+**电芯等权评价：** 先在每只电芯内部计算平均误差，再对电芯等权求平均。
+
+如果不同电芯在加入容量历史后的误差变化不一致，两种评价方式可能给出相反的性能结论。
+
+`weighting-audit` 用统一、可复查的计算程序量化这种评价敏感性。
+
+两种评价单位没有天然唯一正确的选择，应根据评价总体及研究目的决定。
+
+## 4. 主要功能
+
+工具支持：
+
+- 计算两组预测的逐记录 MAE。
+- 计算两组预测的电芯等权 MAE。
+- 计算加入容量历史后的配对误差增量。
+- 自动检测评价单位方向反转。
+- 输出逐电芯误差及有效记录数量。
+- 验证权重差异的精确代数恒等式。
+- 在 Ah、mAh 和 uAh 之间进行单位换算。
+- 检查必需列和重复记录编号。
+- 按指定规则处理缺失记录。
+- 输出 JSON 和 CSV 结果。
+- 使用 KIT 派生预测数据进行演示和测试。
+
+工具不进行模型训练、时间验证、置信区间估计或因果推断。
+
+## 5. 安装方法
+
+### 环境要求
+
+Python 3.10 或更高版本。
+
+核心依赖为 NumPy 和 pandas。可选依赖用于绘图、测试和统计分析。
+
+### 下载代码
+
+打开 Mac 终端运行：
 
 ```bash
 git clone https://github.com/suxvuw-regzu2-sivfIm/weighting-audit.git
 cd weighting-audit
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e ".[test]"
-weighting-audit --version
 ```
 
-本次补丁完成后，应输出 `weighting-audit 0.1.2`。
+### 创建虚拟环境
 
-## 运行公开示例
+适用于 macOS 或 Linux：
 
-在仓库根目录执行：
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### 安装工具
+
+仅安装核心功能：
+
+```bash
+python -m pip install -e .
+```
+
+安装测试、绘图和统计分析依赖：
+
+```bash
+python -m pip install -e ".[test,plot,statistics]"
+```
+
+### 验证安装
+
+```bash
+weighting-audit --version
+weighting-audit --help
+```
+
+v0.1.2 的预期版本输出：
+
+```text
+weighting-audit 0.1.2
+```
+
+## 6. 复现主要评价示例
+
+仓库中提供基于 KIT 公开电池老化数据生成的配对预测示例。
+
+主示例共包含 3,744 条评价记录，涉及 228 只物理电芯。
+
+### 随机森林
 
 ```bash
 weighting-audit examples/kit_rf_primary_3744.csv --out audit_results/rf
+```
+
+预期 MAE（保留两位小数）：
+
+| 评价指标 | 不加入历史 | 加入历史 |
+|---|---:|---:|
+| 逐记录 MAE（mAh） | 59.97 | 45.34 |
+| 电芯等权 MAE（mAh） | 58.75 | 87.29 |
+
+加入容量历史后，逐记录 MAE 降低，而电芯等权 MAE 升高。
+
+预期诊断信息：
+
+```text
+SIGN REVERSAL
+```
+
+### Ridge 回归
+
+```bash
 weighting-audit examples/kit_ridge_primary_3744.csv --out audit_results/ridge
 ```
 
-两份示例均为 **228 只电芯、3,744 条配对测试记录**，预期 MAE（mAh，保留两位小数）：
+预期 MAE（保留两位小数）：
 
-| 模型 | 评价单位 | 不加入历史 | 加入历史 |
-|---|---|---:|---:|
-| 随机森林 | 逐记录 | 59.97 | 45.34 |
-| 随机森林 | 电芯等权 | 58.75 | 87.29 |
-| Ridge | 逐记录 | 130.64 | 53.46 |
-| Ridge | 电芯等权 | 132.65 | 93.74 |
+| 评价指标 | 不加入历史 | 加入历史 |
+|---|---:|---:|
+| 逐记录 MAE（mAh） | 130.64 | 53.46 |
+| 电芯等权 MAE（mAh） | 132.65 | 93.74 |
 
-随机森林示例应输出 `SIGN REVERSAL`，Ridge 示例应输出 `No sign reversal`。这不意味着所有随机森林必然反转，或 Ridge 必然不会反转。
+对于这些 Ridge 预测结果，加入容量历史后，两种评价方式下的 MAE 均降低。
 
-## 输入格式
+预期诊断信息：
 
-CSV 每行对应一条配对测试记录，默认列名：
+```text
+No sign reversal
+```
 
-| 字段 | 含义 |
+这些结果只对应提供的评价记录，不能推断所有随机森林模型都会发生反转，也不能推断 Ridge 回归必然不会反转。
+
+## 7. 输入格式与命令行参数
+
+输入文件为 CSV，每行对应一条配对评价记录。
+
+默认使用以下列名：
+
+| 列名 | 含义 |
 |---|---|
-| `record_key` | 测试记录唯一编号 |
+| `record_key` | 唯一记录编号 |
 | `cell` | 物理电芯编号 |
 | `q_Ah` | 实测容量 |
-| `baseline_Ah` | 不使用容量历史的预测 |
-| `history_Ah` | 使用容量历史的预测 |
+| `baseline_Ah` | 无历史预测容量 |
+| `history_Ah` | 加入历史后的预测容量 |
 
-默认输入单位为 Ah，输出 MAE 统一为 mAh。可以通过 `--truth-unit`、`--baseline-unit`、`--history-unit` 分别指定 `Ah`、`mAh` 或 `uAh`；使用 `weighting-audit --help` 查看自定义列名参数。
+两组预测必须对应相同的测试记录和预测目标。
 
-程序默认遇到缺失或非有限值报错；`--missing drop` 会同时从两种模型的比较中删除不完整记录，并报告删除数量。若有稳定记录编号，应保留去重检查；仅确实没有编号时使用 `--record none`。
+### 自定义列名
 
-## 数学定义
+```bash
+weighting-audit predictions.csv \
+  --cell battery_id \
+  --truth measured_capacity \
+  --baseline prediction_without_history \
+  --history prediction_with_history \
+  --record sample_id \
+  --out audit_results/custom
+```
 
-设参与评价的物理电芯数为 $N$，电芯 $i$ 含 $n_i$ 条记录。模型分支 $m$ 的单电芯 MAE 为：
+### 容量单位
+
+支持的输入单位：
+
+- `Ah`：安时；
+- `mAh`：毫安时；
+- `uAh`：微安时。
+
+程序统一使用 mAh 报告误差。
+
+如果所有容量和预测值均使用 mAh：
+
+```bash
+weighting-audit predictions.csv \
+  --truth-unit mAh \
+  --baseline-unit mAh \
+  --history-unit mAh \
+  --out audit_results/mah
+```
+
+程序按照使用者声明的单位进行转换，不会自动判断原始单位标注是否正确。
+
+### 缺失记录
+
+默认情况下，必需字段缺失或包含非有限数值时，程序会报错。
+
+如果允许同时删除两组预测中不完整的配对记录：
+
+```bash
+weighting-audit predictions.csv \
+  --missing drop \
+  --out audit_results/complete_pairs
+```
+
+程序会报告删除记录数量。
+
+这种排除操作会改变评价总体，科研报告中应说明排除原因和最终样本量。
+
+### 记录编号
+
+程序默认检查记录编号是否重复。
+
+确实没有可靠编号时，可以关闭该检查：
+
+```bash
+weighting-audit predictions.csv \
+  --record none \
+  --out audit_results/no_record_id
+```
+
+此操作会降低识别重复评价记录的能力。
+
+## 8. 数学定义
+
+设参与评价的物理电芯总数为 $N$。
+
+对于电芯 $i$，设 $n_i$ 为有效测试记录数，$y_{ij}$ 为第 $j$ 条记录的真实容量，$\hat{y}_{ij}^{(m)}$ 为模型分支 $m$ 的预测容量。
+
+### 8.1 单电芯平均绝对误差
 
 $$
-E_i^{(m)}=\frac{1}{n_i}\sum_{j=1}^{n_i}\left|y_{ij}-\hat{y}_{ij}^{(m)}\right|.
+E_i^{(m)} =
+\frac{1}{n_i}
+\sum_{j=1}^{n_i}
+\left|y_{ij}-\hat{y}_{ij}^{(m)}\right|
 $$
 
-逐记录 MAE 与电芯等权 MAE 分别为：
+### 8.2 逐记录加权 MAE
 
 $$
-L_{\mathrm{record}}^{(m)}=\frac{\sum_{i=1}^{N}n_i E_i^{(m)}}{\sum_{i=1}^{N}n_i},
+L_{\mathrm{record}}^{(m)} =
+\frac{\sum_{i=1}^{N}n_i E_i^{(m)}}
+{\sum_{i=1}^{N}n_i}
 $$
 
-$$
-L_{\mathrm{cell}}^{(m)}=\frac{1}{N}\sum_{i=1}^{N}E_i^{(m)}.
-$$
-
-设 $d_i=E_i^{(\mathrm{history})}-E_i^{(\mathrm{baseline})}$。负值表示容量历史降低误差；正值表示增加误差。两种评价口径的增量为：
+### 8.3 电芯等权 MAE
 
 $$
-\Delta_{\mathrm{record}}=\frac{\sum_i n_i d_i}{\sum_i n_i},\qquad
-\Delta_{\mathrm{cell}}=\frac{1}{N}\sum_i d_i.
+L_{\mathrm{cell}}^{(m)} =
+\frac{1}{N}
+\sum_{i=1}^{N}E_i^{(m)}
 $$
 
-两者的非零符号相反时才报告方向反转（程序采用微小的数值容差）。对物理电芯计算总体协方差时，有精确恒等式：
+### 8.4 容量历史的配对误差增量
+
+定义电芯 $i$ 加入容量历史后的误差变化：
 
 $$
-\Delta_{\mathrm{record}}-\Delta_{\mathrm{cell}}=
-\frac{\operatorname{Cov}_{\mathrm{cells}}(n_i,d_i)}{\operatorname{Mean}_{\mathrm{cells}}(n_i)}.
+d_i =
+E_i^{(\mathrm{history})}
+-
+E_i^{(\mathrm{baseline})}
 $$
 
-这一等式描述的是给定样本中的算术关系，**不能推断记录数导致模型误差变化**。
+逐记录误差增量：
 
-## 输出文件
+$$
+\Delta_{\mathrm{record}} =
+\frac{\sum_{i=1}^{N}n_i d_i}
+{\sum_{i=1}^{N}n_i}
+$$
 
-每次运行将在 `--out` 指定目录生成：
+电芯等权误差增量：
 
-- `summary.json`：总体误差、误差增量、方向反转、计数及恒等式。
-- `per_cell.csv`：每芯有效记录数及两模型误差。
-- `record_counts.csv`：每芯观测数量分布。
+$$
+\Delta_{\mathrm{cell}} =
+\frac{1}{N}\sum_{i=1}^{N}d_i
+$$
 
-## 自动化测试
+符号含义：
+
+- 负值：加入容量历史后误差降低。
+- 正值：加入容量历史后误差升高。
+- 零值：相应评价方式下的总体 MAE 不变。
+
+### 8.5 评价单位方向反转
+
+当两种增量具有严格相反的非零符号时，定义为方向反转：
+
+$$
+\Delta_{\mathrm{record}}
+\cdot
+\Delta_{\mathrm{cell}} < 0
+$$
+
+程序使用较小的数值容差，以避免把浮点舍入误差判定为方向反转。
+
+方向反转属于描述性结果，本身不是统计显著性检验。
+
+### 8.6 精确加权恒等式
+
+首先定义每只电芯的平均记录数：
+
+$$
+\bar{n} =
+\frac{1}{N}\sum_{i=1}^{N}n_i
+$$
+
+定义每芯平均误差增量：
+
+$$
+\bar{d} =
+\frac{1}{N}\sum_{i=1}^{N}d_i
+$$
+
+定义跨电芯的总体协方差项：
+
+$$
+C_{nd} =
+\frac{1}{N}
+\sum_{i=1}^{N}
+(n_i-\bar{n})(d_i-\bar{d})
+$$
+
+两种评价方式的误差增量满足精确恒等式：
+
+$$
+\Delta_{\mathrm{record}}
+-
+\Delta_{\mathrm{cell}}
+=
+\frac{C_{nd}}{\bar{n}}
+$$
+
+这里的 $C_{nd}$ 采用以 $N$ 为分母的总体协方差定义，而不是以 $N-1$ 为分母的样本协方差。
+
+该等式对给定评价记录严格成立。
+
+它说明，两种加权方式下误差增量的差异，与每芯记录数和逐芯误差增量之间的关联有关。
+
+但这种关联不能直接解释为记录数量对模型误差产生了因果影响。
+
+两种评价方式均可服务于合理定义的科学评价目标。
+
+## 9. 输出文件
+
+每次成功运行后，会生成：
+
+| 文件 | 内容 |
+|---|---|
+| `summary.json` | 总体 MAE、配对增量、样本数、方向反转及加权统计量 |
+| `per_cell.csv` | 每芯记录数和两组模型的误差 |
+| `record_counts.csv` | 每芯记录数量的频数分布 |
+
+输出目录示例：
+
+```text
+audit_results/
+├── rf/
+│   ├── summary.json
+│   ├── per_cell.csv
+│   └── record_counts.csv
+└── ridge/
+    ├── summary.json
+    ├── per_cell.csv
+    └── record_counts.csv
+```
+
+## 10. 自动化测试
+
+在仓库根目录运行：
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-测试覆盖方向反转、数值恒等式、单位换算、异常输入、重复编号、缺失值和 KIT 示例。`v0.1.2` 修复了原本指向**没有公开的 `output/` 文件**的测试，现在改用公开的 `examples/kit_*_primary_3744.csv`。GitHub Actions 会在推送和拉取请求时，在 Python 3.10、3.11、3.12 环境下执行测试。实际是否通过应查看 GitHub **Actions** 页面，不能仅凭已配置就宣称通过。
+测试内容包括误差聚合、方向反转、数值恒等式、单位换算、缺失记录处理、重复编号及参考示例。
 
-## 数据来源与复现范围
+v0.1.2 发布时，GitHub Actions 已成功完成 Python 3.10、3.11 和 3.12 的测试任务。
 
-示例预测源自 **Luh 与 Blank** 的 KIT 电池老化数据（结果数据第2版），DOI：[10.35097/1969](https://doi.org/10.35097/1969)。该来源数据使用 **CC BY 4.0**；仓库中的文件是**派生预测结果**，不是新测量数据，来源署名及变更说明见 [DATA_PROVENANCE.md](DATA_PROVENANCE.md)。
+软件测试通过不等于原始模型训练全过程得到独立验证，也不能证明结果可以直接推广到其他电池数据集。
 
-相关论文还使用 Stanford 外部数据（DOI：[10.17605/OSF.IO/J2SN4](https://doi.org/10.17605/OSF.IO/J2SN4)），但**本公开仓库未提供 Stanford 原始文件和外部验证代码**。外部下一次容量预测不等于在 Stanford 数据上重复证实了 KIT 的回顾性权重反转。
+## 11. 数据来源
 
-该审计工具不核查原模型的数据划分是否泄漏，不从头训练模型、不重新生成论文全部层级置信区间，也不作因果推断或电池安全决策。已归档的 v0.1.1 是固定的历史快照；更新 `main` **不会改变**其 Zenodo 归档内容。
+### KIT 原始数据
 
-## 许可证与引用
+示例预测记录来源于 KIT Luh–Blank 公开电池老化数据集。
 
-原创软件代码按 [MIT](LICENSE) 许可发布，来源于 KIT 的派生示例还需要遵守其原始数据的 CC BY 4.0 许可和署名要求。详情见 [数据来源说明](DATA_PROVENANCE.md)。
+原始数据 DOI：
 
-当前源码的引用元数据见 [CITATION.cff](CITATION.cff)。**只有在 v0.1.2 正式生成版本专属 DOI 后，才将其填写为新版 DOI**。使用历史 v0.1.1 代码时，引用 [v0.1.1 归档 DOI](https://doi.org/10.5281/zenodo.24641678)。
+https://doi.org/10.35097/1969
+
+仓库中的示例 CSV 为研究过程中生成的派生预测记录，并非新采集的实验测量数据。
+
+### Stanford 外部数据
+
+关联研究还使用了独立收集的 Stanford 电池老化数据：
+
+https://doi.org/10.17605/OSF.IO/J2SN4
+
+当前公开软件仓库不包含 Stanford 原始实验测量文件或完整外部验证脚本。
+
+Stanford 未来容量预测与 KIT 回顾性评价权重敏感性属于不同任务，不能将前者直接视为后者的跨实验室复现。
+
+数据归属、许可及处理来源详见 [DATA_PROVENANCE.md](DATA_PROVENANCE.md)。
+
+## 12. 可复现性范围
+
+当前公开仓库支持：
+
+1. 安装和运行 Python 审计工具。
+2. 运行自动化软件测试。
+3. 利用 KIT 派生预测示例复算部分主要 MAE 指标。
+4. 检查逐电芯误差和记录数量分布。
+5. 验证两种评价方式之间的精确加权恒等式。
+
+当前仓库尚未公开以下完整流程：
+
+- 从 KIT 原始测量文件重建分析数据。
+- 原始预测模型训练及超参数选择。
+- 完整层级重采样及模型重新拟合。
+- Stanford 原始数据处理和外部预测。
+- 全部论文主图及补充材料的生成流程。
+
+因此，当前工具仓库不能被描述为关联论文从原始数据到全部结果的一键复现项目。
+
+## 13. 使用限制
+
+- 结果依赖输入预测数据及评价样本。
+- 检测到方向反转不等于统计显著。
+- 软件不独立检查模型训练数据泄漏。
+- 记录数量与误差的关联不能直接解释为因果关系。
+- 软件不证明结论能够普遍推广到其他电池化学体系或实验室。
+- 软件不提供电池安全告警或实际运维决策。
+
+涉及统计推断时，应进一步考虑同一物理电芯内的重复测量，以及相同实验工况下电芯之间的依赖关系。
+
+## 14. 仓库结构
+
+```text
+weighting-audit/
+├── .github/
+│   └── workflows/
+├── weighting_audit/
+│   ├── __init__.py
+│   ├── core.py
+│   └── cli.py
+├── tests/
+├── examples/
+├── DATA_PROVENANCE.md
+├── CITATION.cff
+├── README.md
+├── README_中文.md
+├── pyproject.toml
+├── LICENSE
+└── .gitignore
+```
+
+## 15. 许可与作者
+
+研究者自行编写的软件源代码采用 MIT License 开源，详见 [LICENSE](LICENSE)。
+
+第三方实验数据仍应遵守原始数据来源的许可及署名要求。
+
+**作者：** Jialong Zhou、Long Lin
+
+## 16. 正式软件引用
+
+使用本版本软件的研究，可引用：
+
+Zhou, J., and Lin, L. (2026). *weighting-audit: Evaluation-unit sensitivity auditing for battery capacity prediction* (Version 0.1.2) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24642344
+
+对应 GitHub 固定版本：
+
+https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.2
+
+建议涉及结果复现的论文优先引用 v0.1.2 的版本专属 DOI。
