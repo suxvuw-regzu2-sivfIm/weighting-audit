@@ -1,0 +1,29 @@
+
+cff-version: 1.2.0
+message: "If you use this software, please cite it."
+type: software
+
+title: "weighting-audit: Evaluation-unit sensitivity auditing for battery capacity prediction"
+version: 0.1.1
+license: MIT
+
+repository-code: "https://github.com/suxvuw-regzu2-sivfIm/weighting-audit"
+
+authors:
+  - given-names: Jialong
+    family-names: Zhou
+  - given-names: Long
+    family-names: Lin
+
+abstract: >-
+  A Python toolkit for auditing record-weighted and
+  cell-equally weighted prediction errors, paired
+  capacity-history comparisons, and evaluation-unit
+  sign reversals in battery health assessment.
+
+keywords:
+  - lithium-ion battery
+  - battery health
+  - model evaluation
+  - capacity prediction
+  - reproducibility
