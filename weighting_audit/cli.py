@@ -11,7 +11,7 @@ from .core import audit
 def main(argv=None):
     p=argparse.ArgumentParser(prog='weighting-audit',description='Compare capacity history vs no history under record- and cell-weighted MAE.')
     p.add_argument('csv',help='One row per paired held-out test record (CSV).')
-    p.add_argument('--version', action='version', version='weighting-audit 0.1.1')
+    p.add_argument('--version', action='version', version='weighting-audit 0.1.2')
     p.add_argument('--cell',default='cell');p.add_argument('--truth',default='q_Ah')
     p.add_argument('--baseline',default='baseline_Ah');p.add_argument('--history',default='history_Ah')
     p.add_argument('--record',default='record_key',help='Unique record ID; use --record none only if IDs are truly unavailable')

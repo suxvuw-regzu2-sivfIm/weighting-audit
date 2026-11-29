@@ -75,7 +75,7 @@ class TestFreshRefitRegression(unittest.TestCase):
     def test_new_omission_rf_and_ridge_locked_outputs(self):
         for model, vals in [('rf',(59.971360,45.338755,58.749949,87.289536)),
                             ('ridge',(130.642198,53.458741,132.646017,93.741246))]:
-            r=audit(pd.read_csv(EXAMPLES.parent/'output'/f'{model}_omit_mode_current_3744.csv'))
+            r=audit(pd.read_csv(EXAMPLES/f'kit_{model}_primary_3744.csv'))
             for k,v in zip(('record_MAE_baseline_mAh','record_MAE_history_mAh','cell_MAE_baseline_mAh','cell_MAE_history_mAh'),vals):
                 self.assertAlmostEqual(r.summary[k],v,places=4)
 

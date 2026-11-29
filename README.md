@@ -1,107 +1,143 @@
-# weighting-audit v0.1.1 | paired evaluation of capacity-history inputs
+# weighting-audit
 
-A minimal Python tool for **post-hoc** auditing of *two fitted prediction branches on the same held-out records*: a branch without capacity history and a branch with history. It does **not** train models, test for data leakage, identify causes of missing observations, or choose a universally correct performance metric.
+**Version 0.1.2 (release preparation) — Evaluation-unit sensitivity in battery capacity prediction**
 
-**Status:** tested local release candidate. **Not yet published** on GitHub, PyPI or Zenodo. No public DOI has been assigned.
+[English](README.md) | [简体中文](README_中文.md)
 
-## Output and interpretation
+`weighting-audit` is an open-source, model-agnostic Python utility for auditing two sets of paired **held-out** capacity predictions: one without previously measured capacity history and one with capacity history. It computes mean absolute error (MAE) by record and by physical cell and flags opposite signs in the associated paired error increments.
 
-For each cell `i` with `n_i` records, define `E_i^base` and `E_i^hist` as within-cell MAEs, and `d_i = E_i^hist - E_i^base`. Positive `d_i` means history **increases** error.
+**Scope:** The public repository distributes the evaluation utility, automated tests, and selected KIT-derived prediction examples. It does **not** contain the complete raw KIT reconstruction, training/refitting/bootstrap pipeline, Stanford external analysis, or manuscript figure-generation scripts.
 
-- Record-weighted increment: `sum(n_i * d_i)/sum(n_i)`.
-- Cell-equally weighted increment: `sum(d_i)/N_cells`.
-- Sign reversal: the two increments have strictly opposite nonzero signs.
-- Exact identity: `delta_record - delta_cell = Cov_cells(n_i,d_i) / mean_cells(n_i)` (population covariance).
+## Software, version and citation
 
-Both estimands are legitimate for different questions. A reversal warning is *descriptive*, not a statistical significance test.
+- Source: https://github.com/suxvuw-regzu2-sivfIm/weighting-audit
+- Source license: [MIT](LICENSE) for original software code; see [data provenance](DATA_PROVENANCE.md) for the separate upstream data terms.
+- Current patch under preparation: `v0.1.2` (corrects a test fixture path and documentation; **not yet archived**).
+- Previous GitHub release: [v0.1.1](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.1).
+- Previous v0.1.1 Zenodo version DOI: [10.5281/zenodo.24641678](https://doi.org/10.5281/zenodo.24641678).
+- **v0.1.2 DOI:** pending its own GitHub Release and Zenodo archiving. **Do not cite the v0.1.1 DOI as the v0.1.2 archive.**
 
-## Run on macOS (Python 3.10+)
+Authors: **Jialong Zhou and Long Lin**. Corresponding author: **Long Lin**, `linlongprofessor@outlook.com`.
+
+## Why compare evaluation units?
+
+For longitudinal datasets, cells contribute unequal numbers of measurements. Equal weight per **record** gives more influence to heavily observed cells; equal weight per **cell** first averages within each cell. Both are defensible for different target populations. They can disagree about whether a particular input feature improves an already fitted prediction model.
+
+The utility reports both. A sign reversal is a **descriptive** observation, not evidence of statistical significance, leakage, or causality.
+
+## Installation
+
+Requires **Python >= 3.10**.
 
 ```bash
-unzip weighting-audit-v0.1.1.zip
-cd weighting-audit-v0.1.1
+git clone https://github.com/suxvuw-regzu2-sivfIm/weighting-audit.git
+cd weighting-audit
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[test,plot,statistics]"
+python -m pip install -e ".[test]"
+weighting-audit --version
+```
+
+After the patch is applied, the expected version is `weighting-audit 0.1.2`.
+
+## Reproduce the bundled evaluations
+
+From the repository root:
+
+```bash
+weighting-audit examples/kit_rf_primary_3744.csv --out audit_results/rf
+weighting-audit examples/kit_ridge_primary_3744.csv --out audit_results/ridge
+```
+
+Both CSV files contain **3,744 matched evaluation records from 228 physical cells**. Expected MAEs (mAh, rounded to two decimals):
+
+| Model | Evaluation unit | Without history | With history |
+|---|---|---:|---:|
+| Random forest | Record weighted | 59.97 | 45.34 |
+| Random forest | Cell equally weighted | 58.75 | 87.29 |
+| Ridge | Record weighted | 130.64 | 53.46 |
+| Ridge | Cell equally weighted | 132.65 | 93.74 |
+
+The random-forest example gives `SIGN REVERSAL`. The Ridge example gives `No sign reversal`. The examples demonstrate a **model- and evaluation-unit-dependent** contrast; they do not establish a universal rule about either estimator.
+
+### CSV schema
+
+Default required columns:
+
+| Column | Meaning |
+|---|---|
+| `record_key` | Unique evaluation-record identifier |
+| `cell` | Physical cell identifier |
+| `q_Ah` | Measured capacity |
+| `baseline_Ah` | Prediction without prior capacity history |
+| `history_Ah` | Prediction with prior capacity history |
+
+All default capacities are in **Ah**; outputs are in **mAh**. Input units can be declared separately using `--truth-unit`, `--baseline-unit`, `--history-unit` (choices: `Ah`, `mAh`, `uAh`). For custom column names, see `weighting-audit --help` and the `--cell`, `--truth`, `--baseline`, `--history`, and `--record` options. Use `--record none` only if stable record IDs are unavailable.
+
+By default missing or nonfinite values raise an error. `--missing drop` removes incomplete paired rows from both comparisons and reports how many were excluded. Record identifiers must otherwise be unique.
+
+## Mathematical definition
+
+Let $N$ be the number of physical cells; cell $i$ has $n_i$ evaluation records. For model branch $m$, the cell-level MAE is
+
+$$
+E_i^{(m)} = \frac{1}{n_i} \sum_{j=1}^{n_i} \left|y_{ij}-\hat{y}_{ij}^{(m)}\right|.
+$$
+
+Record-weighted and cell-equally weighted MAEs are
+
+$$
+L_{\mathrm{record}}^{(m)} = \frac{\sum_{i=1}^{N} n_i E_i^{(m)}}{\sum_{i=1}^{N} n_i},
+$$
+
+$$
+L_{\mathrm{cell}}^{(m)} = \frac{1}{N}\sum_{i=1}^{N}E_i^{(m)}.
+$$
+
+Define the cell-level error increment as $d_i=E_i^{(\mathrm{history})}-E_i^{(\mathrm{baseline})}$. Negative means lower error with history. Then
+
+$$
+\Delta_{\mathrm{record}}=\frac{\sum_i n_i d_i}{\sum_i n_i}, \qquad
+\Delta_{\mathrm{cell}}=\frac{1}{N}\sum_i d_i.
+$$
+
+The program flags a sign reversal only for increments of opposite nonzero sign, allowing a small numerical tolerance. With population covariance calculated equally across cells,
+
+$$
+\Delta_{\mathrm{record}}-\Delta_{\mathrm{cell}}
+=\frac{\operatorname{Cov}_{\mathrm{cells}}(n_i,d_i)}{\operatorname{Mean}_{\mathrm{cells}}(n_i)}.
+$$
+
+This is an exact arithmetic identity for the evaluated sample. It does **not** imply that observation frequency causes the error differences.
+
+## Outputs
+
+Each command writes three files under the directory named by `--out`:
+
+- `summary.json`: sample counts, four MAEs, two increments, reversal flag, weighting identity.
+- `per_cell.csv`: cell-level record counts and model errors.
+- `record_counts.csv`: distribution of observation counts across cells.
+
+## Automated tests and CI
+
+```bash
 python -m unittest discover -s tests -v
-weighting-audit examples/kit_rf_original_3744.csv --out audit_results/rf
-weighting-audit examples/kit_ridge_original_3744.csv --out audit_results/ridge
-weighting-audit examples/kit_rf_primary_3744.csv --out audit_results/rf_primary
 ```
 
-For machines where pip cannot download build dependencies, install the prerequisites locally and run without installation:
+The tests include synthetic sign reversals, units, input errors, duplicate IDs, missing rows, and KIT examples. Version `0.1.2` also fixes a regression test that had referred to unpublished files under `output/`; it now uses the public `examples/kit_*_primary_3744.csv` files. The included GitHub Actions workflow runs the tests on Python 3.10, 3.11, and 3.12 after each push or pull request. Check the **Actions** tab for actual run results; a configured workflow is not itself proof of a passed run.
 
-```bash
-PYTHONPATH=. python -m unittest discover -s tests -v
-PYTHONPATH=. python -m weighting_audit.cli examples/kit_rf_original_3744.csv --out audit_results/rf
-```
+## Data provenance and reproducibility limits
 
-Use `--help` for column names and units. Default input columns:
+The KIT-derived evaluation predictions originate from **Luh and Blank**, *Comprehensive battery aging dataset*, KIT result-data version 2, DOI [10.35097/1969](https://doi.org/10.35097/1969), licensed upstream under **CC BY 4.0**. The included examples are derived **prediction records**, not new measurements. Source attribution and changes are described in [DATA_PROVENANCE.md](DATA_PROVENANCE.md).
 
-| Column | Description |
-| --- | --- |
-| `record_key` | Unique, stable test record ID (required unless `--record none`) |
-| `cell` | Physical cell identity |
-| `q_Ah` | Measured capacity (actual target) |
-| `baseline_Ah` | Held-out prediction without previous capacity |
-| `history_Ah` | Matched held-out prediction using previous capacity |
+The associated study also analyzes an independent Stanford dataset, DOI [10.17605/OSF.IO/J2SN4](https://doi.org/10.17605/OSF.IO/J2SN4), but **the Stanford input data and external-validation code are not included in this public repository**. This external future-capacity task does not independently replicate the KIT retrospective evaluation-unit reversal.
 
-Physical units are declared for **each** column via `--truth-unit`, `--baseline-unit`, and `--history-unit`. Valid units: `Ah`, `mAh`, and `uAh`; output always in mAh. Different units can be converted, but a mislabeled unit cannot be detected from numbers alone. Target labels and both model predictions **must refer to exactly the same sample and prediction target**. By default missing/nonfinite data or duplicate record keys cause a hard failure. `--missing drop` removes identical pairs from both arms and records the dropped-row count.
+The utility cannot verify the upstream cross-validation splits, refit models, calculate the paper's hierarchical confidence intervals, or diagnose causal mechanisms. The archived v0.1.1 release is a fixed historical snapshot; updates to `main` do not change the bytes of that Zenodo deposit.
 
-## Reproduce the paper's reported KIT audit
+## License
 
-```bash
-PYTHONPATH=. python research/refit_primary_omit_mode.py
-PYTHONPATH=. python research/describe_and_plot.py
-# optional, computationally longer: 100 model refits
-PYTHONPATH=.:research BOOTSTRAP_REPS=100 python research/bootstrap_primary_omit_mode.py
-```
+The original software implementation is licensed under [MIT](LICENSE). The KIT-derived example data retain separate upstream dataset attribution and applicable CC BY 4.0 requirements. See [DATA_PROVENANCE.md](DATA_PROVENANCE.md).
 
-Input derived from KIT's public Luh–Blank NMC/C-SiO dataset (original raw data DOI: 10.35097/1969). Data here are derived *research test vectors*, not newly collected measurements. The **package source code** may be licensed separately from the dataset. `examples/kit_*` files and `input/three_freq_24h_model_sample.csv` reproduce the authors' analysis and must retain the public source attribution and applicable upstream rights conditions.
+## Citation
 
-`research/` scripts are included for article reproducibility; **the general-purpose API requires no fitting**, which makes it usable for other datasets. The reference fit uses `sklearn.RandomForestRegressor(n_estimators=96, min_samples_leaf=3, max_features=1.0, random_state=17)` and `StandardScaler + Ridge(alpha=1)`, outer leave-one-aging-mode-out, with mode/profile columns omitted from model inputs. Bootstrap resamples conditions within aging modes, cells within conditions, and refits both RF branches. Its percentile bounds reflect the observed KIT sampling hierarchy; they are not independent external validation.
-
-## Tests, limitations, release gate
-
-Tests cover: analytic sign reversal, equal-count identity, unit conversion, invalid data, missing paired rows, duplicate stable keys, negative absolute capacities, original KIT RF reproduction, Ridge counterexample, and mode/profile omitted RF replication. Inspect `test_report.txt` for the executed tests and `validation_manifest.json` for exact input/output checksums.
-
-Before making a public release, authors should review provenance and licensing of the KIT-derived test vectors, confirm authorship and affiliations, run the test suite on macOS, and deposit a frozen version. **Do not replace a placeholder with an invented GitHub or Zenodo URL.**
-
-## Consistency note for submitted paper
-
-**Use `examples/kit_rf_primary_3744.csv` and `examples/kit_ridge_primary_3744.csv` for the revised paper Table 1.** Their outputs are from the newly executed omission refit and match the submitted results (RF 59.97→45.34 mAh record; 58.75→87.29 mAh cell). The older `kit_*_omit_mode_3744.csv` files preserve a separate archived omission run for sensitivity testing and can differ slightly with feature order / environment. Do not combine the archived predictions with the new 100-refit confidence intervals.
-
-
-## Reconstruct and independently check the raw KIT records (optional)
-
-Obtain the original public KIT release (DOI 10.35097/1969) separately and unpack the result-data files until the directory has `cfg/`, `cell_eocv2/` and `cell_eisv2/`. The raw archive is not bundled here. Then run:
-
-```bash
-python research/verify_raw_kit_reconstruction.py --data-root /path/to/KIT/unpacked --out output/raw_reconstruction
-```
-
-The script reconstructs the three-frequency capacity/EIS matches, requires prior capacity history, and compares all 3,744 stable keys and 14 essential numeric fields against the frozen model input. It does not regenerate the legacy analytical-subset annotation column.
-
-## Stanford external validation
-
-`external_validation/` includes the source capacity workbook, 50%-SOC EIS CSV bundle, prepared rows, analysis scripts and summary results from the previously validated OSF dataset (DOI 10.17605/OSF.IO/J2SN4). To reproduce the Stanford analysis with its packaged inputs:
-
-```bash
-cd external_validation
-python scripts/01_build_stanford.py
-bash run_external_validation.sh
-```
-
-The external study has a distinct next-check-up forecasting target. **Do not** interpret it as independent confirmation that the retrospective KIT weighting sign reversal reproduces. Reused Stanford observations follow the upstream license, independently of the MIT code license.
-
-### Publication-stage checks
-
-The corresponding author email is `linlongprofessor@outlook.com` in the accompanying manuscripts. Author contributions, financial support, competing-interest declarations, and final public repository accession must be verified by the submitting authors; a locally tested archive is not automatically a public repository release.
-
-## Manuscript proof, figure typography and repository publication
-
-The final author-review manuscripts are under `article/`. Figure 1 is generated by `research/plot_workflow.py` using a flat slate/terracotta palette, light strokes and no shadows; it is supplied as 500 dpi PNG, editable-text SVG, and vector PDF. Main-paper Table 3 includes KIT RF 46.94 mAh (record) and 109.97 mAh (cell); the original document already contained those values, which were reset for consistent rendering.
-
-**Release gate:** The code is tested locally, but public GitHub and Zenodo identifiers have not been assigned. Do not publish an invented URL. Verify source-data redistribution rights and submit the author-approved article only after inserting a real GitHub release URL.
-
-The manifest verifies the frozen archive; figures are generated deterministically under the same Matplotlib version. Different plotting-library versions may regenerate different figure bytes even when the plotted data are unchanged.
+See [CITATION.cff](CITATION.cff) for the citation metadata of the current source. The **v0.1.2 version-specific DOI** will be added after the new version has actually been archived. For work using v0.1.1, cite the [archived v0.1.1 record](https://doi.org/10.5281/zenodo.24641678).

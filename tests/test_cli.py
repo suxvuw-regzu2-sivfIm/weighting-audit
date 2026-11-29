@@ -33,4 +33,4 @@ class TestCLIStability(unittest.TestCase):
         p=subprocess.run([sys.executable,'-m','weighting_audit.cli','--version'],
                          cwd=root,capture_output=True,text=True)
         self.assertEqual(p.returncode,0)
-        self.assertIn('0.1.1',p.stdout)
+        self.assertIn('0.1.2',p.stdout)
