@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "weighting-audit"
+version = "0.1.1"
+description = "Post-hoc paired evaluation of record-weighted and cell-equally weighted capacity errors"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.23", "pandas>=1.5"]
+authors = [{name = "Jialong Zhou"}, {name = "Long Lin"}]
+license = {text = "MIT"}
+keywords = ["battery", "evaluation", "estimand", "model-audit", "repeated-measures"]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.7"]
+statistics = ["scipy>=1.10"]
+test = ["pytest>=7", "matplotlib>=3.7", "scipy>=1.10"]
+
+[project.scripts]
+weighting-audit = "weighting_audit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["weighting_audit*"]
