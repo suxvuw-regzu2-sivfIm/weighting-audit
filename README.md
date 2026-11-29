@@ -9,75 +9,79 @@
 
 ## 1. Overview
 
-`weighting-audit` is an open-source Python utility for evaluating how the choice of aggregation unit affects comparisons of battery capacity prediction models.
+`weighting-audit` is an open-source Python toolkit for examining how the choice of evaluation unit affects comparisons of battery capacity prediction models.
 
-The toolkit accepts two sets of paired predictions for the same held-out records:
+The toolkit accepts paired predictions for the same held-out observations:
 
 - **Baseline:** predictions without measured capacity history.
 - **History:** predictions incorporating previously measured capacity history.
 
-It calculates record-weighted and cell-equally weighted mean absolute errors (MAEs), reports paired changes in prediction error, and detects sign reversals between evaluation units.
+It calculates record-weighted and cell-equally weighted mean absolute errors (MAEs), reports the change in error after incorporating capacity history, and identifies sign reversals between the two evaluation units.
 
-The software is model-agnostic. It evaluates supplied predictions and does not train or optimize prediction models.
+The toolkit is model-agnostic. It evaluates supplied predictions and does not train or optimize prediction models.
 
-## 2. Repository, version, and citation
+## 2. Repository and software release
 
 | Item | Information |
 |---|---|
 | Software | weighting-audit |
-| Current release | v0.1.2 |
-| GitHub repository | [weighting-audit](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit) |
-| GitHub Release | [v0.1.2](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.2) |
-| Zenodo version DOI | [10.5281/zenodo.24642344](https://doi.org/10.5281/zenodo.24642344) |
+| Current version | v0.1.2 |
+| GitHub | [Source repository](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit) |
+| Release | [GitHub v0.1.2](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.2) |
+| Zenodo DOI | [10.5281/zenodo.24642344](https://doi.org/10.5281/zenodo.24642344) |
+| Language | Python |
 | Python requirement | 3.10 or newer |
 | Software license | MIT |
-| Automated testing | GitHub Actions: Python 3.10, 3.11, and 3.12 |
+| Continuous integration | Python 3.10, 3.11, and 3.12 |
 
-The version-specific DOI identifies the archived v0.1.2 software release.
+Version 0.1.2 provides fixes to publicly distributed tests, restores the required evaluation module, and includes automated testing across supported Python environments.
 
-The previous release, v0.1.1, remains available at [GitHub](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.1) and [Zenodo](https://doi.org/10.5281/zenodo.24641678).
+The previous version remains available through [GitHub v0.1.1](https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.1) and its [Zenodo record](https://doi.org/10.5281/zenodo.24641678).
 
-Version 0.1.2 addresses public test-fixture and documentation issues and adds continuous integration checks.
+The version-specific DOI for the current release is 10.5281/zenodo.24642344.
 
 ## 3. Research motivation
 
-Battery aging datasets contain repeated measurements from physical cells. Different cells can contribute different numbers of evaluation records because of experimental schedules, observation duration, and data availability.
+Longitudinal battery aging datasets contain repeated measurements from multiple physical cells. Different cells may contribute unequal numbers of observations because of experimental schedules, aging duration, and data availability.
 
-Consequently, two valid MAE aggregation strategies can answer different scientific questions.
+Two common evaluation approaches therefore summarize prediction performance differently.
 
-**Record-weighted evaluation** assigns equal weight to each record. Cells with more records have a larger contribution to the final error.
+**Record-weighted evaluation** assigns equal weight to each evaluation record. Cells with more records have greater influence on the aggregate error.
 
-**Cell-equally weighted evaluation** first calculates MAE within each physical cell, then assigns equal weight to each cell.
+**Cell-equally weighted evaluation** first averages prediction error within each physical cell and then assigns equal weight to every represented cell.
 
-If the effect of adding capacity history differs across cells, the two evaluation units can yield opposite conclusions regarding its apparent predictive value.
+When the effect of incorporating capacity history differs among cells, these evaluation approaches can give different conclusions about the apparent benefit of that input.
 
-The toolkit makes this sensitivity explicit. Neither weighting scheme is assumed to be universally correct.
+The toolkit reports both evaluation units and identifies situations in which their conclusions have opposite signs.
 
-## 4. Main features
+Neither weighting approach is universally preferable. The appropriate evaluation unit depends on the population and scientific question being considered.
 
-The software provides:
+## 4. Main functionality
+
+The toolkit provides:
 
 - Record-weighted MAE for both prediction branches.
 - Cell-equally weighted MAE for both prediction branches.
-- Paired error increments after adding capacity history.
-- Evaluation-unit sign-reversal detection.
-- Per-cell errors and observation-count summaries.
-- An exact arithmetic identity for the difference between weighting strategies.
+- Paired changes in error after including capacity history.
+- Detection of evaluation-unit sign reversals.
+- Per-cell record counts and prediction errors.
+- An exact arithmetic identity describing the weighting difference.
 - Capacity-unit conversion between Ah, mAh, and uAh.
-- Required-column and duplicate-record validation.
+- Validation of required input columns.
+- Duplicate-record checking.
 - Configurable handling of missing observations.
-- JSON and CSV reports.
-- Automated tests and KIT-derived demonstration datasets.
+- Machine-readable JSON and CSV outputs.
+- Automated tests and KIT-derived prediction examples.
 
-The toolkit does not perform model training, temporal validation, statistical confidence-interval estimation, or causal inference.
+The toolkit performs post-hoc evaluation. It does not train prediction models, select hyperparameters, estimate statistical confidence intervals, or perform causal inference.
 
 ## 5. Installation
 
 ### Requirements
 
-Python 3.10 or newer.
+Python 3.10 or newer is required.
 
-Core dependencies are NumPy and pandas. Optional dependencies support plotting, testing, and statistical analysis.
+The core dependencies are NumPy and pandas. Optional dependencies are provided for plotting, statistical analysis, and testing.
 
 ### Clone the repository
 
@@ -95,7 +99,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### Install the software
+### Install the toolkit
 
 Core installation:
 
@@ -116,7 +120,7 @@ weighting-audit --version
 weighting-audit --help
 ```
 
-Expected version output for v0.1.2:
+Expected output:
 
 ```text
 weighting-audit 0.1.2
@@ -124,376 +128,370 @@ weighting-audit 0.1.2
 
 ## 6. Reproduce the example evaluations
 
-The repository includes paired predictions derived from the public KIT battery aging dataset.
+The repository contains paired prediction examples derived from the public KIT battery aging dataset.
 
-The primary examples contain 3,744 evaluation records representing 228 physical battery cells.
+Each primary example contains 3,744 evaluation records from 228 physical battery cells.
 
-### Random forest
+### 6.1 Random forest
+
+Run:
 
 ```bash
 weighting-audit examples/kit_rf_primary_3744.csv --out audit_results/rf
 ```
 
-Expected MAEs, rounded to two decimals:
+Expected results, rounded to two decimal places:
 
 | Metric | Without history | With history |
 |---|---:|---:|
 | Record-weighted MAE (mAh) | 59.97 | 45.34 |
 | Cell-equally weighted MAE (mAh) | 58.75 | 87.29 |
 
-Capacity history reduces record-weighted error but increases cell-equally weighted error.
+In this example, adding capacity history decreases record-weighted MAE but increases cell-equally weighted MAE.
 
-Expected diagnostic message:
+Expected diagnostic output:
 
 ```text
 SIGN REVERSAL
 ```
 
-### Ridge regression
+### 6.2 Ridge regression
+
+Run:
 
 ```bash
 weighting-audit examples/kit_ridge_primary_3744.csv --out audit_results/ridge
 ```
 
-Expected MAEs, rounded to two decimals:
+Expected results, rounded to two decimal places:
 
 | Metric | Without history | With history |
 |---|---:|---:|
 | Record-weighted MAE (mAh) | 130.64 | 53.46 |
 | Cell-equally weighted MAE (mAh) | 132.65 | 93.74 |
 
-Capacity history improves both evaluation metrics for these Ridge predictions.
+In this example, adding capacity history reduces MAE under both evaluation units.
 
-Expected diagnostic message:
+Expected diagnostic output:
 
 ```text
 No sign reversal
 ```
 
-These examples describe the supplied predictions. They do not demonstrate that all random forests produce reversals or that Ridge regression is inherently immune to them.
+These comparisons describe the supplied prediction records. They do not imply that all random-forest models produce reversals or that Ridge regression cannot produce them.
 
-## 7. Input format and command-line options
+## 7. Input data and command-line options
 
 Each input CSV row represents one paired evaluation record.
 
-Default columns:
+The default columns are:
 
 | Column | Description |
 |---|---|
-| `record_key` | Unique record identifier |
+| `record_key` | Unique evaluation-record identifier |
 | `cell` | Physical battery-cell identifier |
-| `q_Ah` | Measured capacity |
-| `baseline_Ah` | Prediction without history |
-| `history_Ah` | Prediction with history |
+| `q_Ah` | Observed capacity |
+| `baseline_Ah` | Prediction without capacity history |
+| `history_Ah` | Prediction with capacity history |
 
-The two prediction branches must correspond to exactly the same records and prediction targets.
+The prediction branches must refer to the same evaluation records and prediction target.
 
-### Custom column names
-
-```bash
-weighting-audit predictions.csv \
-  --cell battery_id \
-  --truth measured_capacity \
-  --baseline prediction_without_history \
-  --history prediction_with_history \
-  --record sample_id \
-  --out audit_results/custom
-```
-
-### Capacity units
-
-Supported input units are `Ah`, `mAh`, and `uAh`. Output errors are expressed in mAh.
-
-For capacity and prediction columns measured in mAh:
+### 7.1 Custom column names
 
 ```bash
-weighting-audit predictions.csv \
-  --truth-unit mAh \
-  --baseline-unit mAh \
-  --history-unit mAh \
-  --out audit_results/mah
+weighting-audit predictions.csv --cell battery_id --truth measured_capacity --baseline prediction_without_history --history prediction_with_history --record sample_id --out audit_results/custom
 ```
 
-The program performs unit conversion according to the declared units. It cannot determine whether the original unit labels are scientifically correct.
+### 7.2 Capacity units
 
-### Missing observations
+Supported input units are:
 
-The default policy is to raise an error if required data are missing or nonfinite.
+- `Ah`
+- `mAh`
+- `uAh`
 
-To exclude incomplete paired records:
+The tool reports MAEs and error increments in mAh.
+
+For data already measured in mAh:
 
 ```bash
-weighting-audit predictions.csv \
-  --missing drop \
-  --out audit_results/complete_pairs
+weighting-audit predictions.csv --truth-unit mAh --baseline-unit mAh --history-unit mAh --out audit_results/mah
 ```
 
-Rows are excluded from both prediction branches together. The number of excluded records is reported.
+The program converts values according to the declared units. It cannot determine whether the original unit labels are scientifically correct.
 
-Such exclusions alter the evaluated population and should be disclosed.
+### 7.3 Missing observations
 
-### Record identifiers
+By default, missing or nonfinite required values cause an error.
 
-Duplicate record identifiers are rejected when identifier checking is enabled.
-
-If no reliable record identifier exists:
+To remove incomplete paired records:
 
 ```bash
-weighting-audit predictions.csv \
-  --record none \
-  --out audit_results/no_record_id
+weighting-audit predictions.csv --missing drop --out audit_results/complete_pairs
 ```
 
-Disabling record-identifier checking reduces protection against accidental duplication.
+Incomplete rows are excluded from both prediction branches together.
+
+The number of excluded records is reported. Such exclusions change the evaluation population and should be disclosed.
+
+### 7.4 Record identifiers
+
+The software checks record identifiers for duplicates when this feature is enabled.
+
+If no stable record identifier is available, the check can be disabled:
+
+```bash
+weighting-audit predictions.csv --record none --out audit_results/no_record_id
+```
+
+This option reduces protection against duplicate observations and should be used cautiously.
 
 ## 8. Mathematical definitions
 
-Let $N$ denote the number of represented physical cells.
+This section uses plain-text mathematical notation to ensure compatibility with GitHub Markdown and other documentation viewers.
 
-For cell $i$, let $n_i$ be the number of evaluation records, $y_{ij}$ the observed capacity for record $j$, and $\hat{y}_{ij}^{(m)}$ the prediction from model branch $m$.
+No LaTeX renderer is required.
 
-### 8.1 Within-cell mean absolute error
+### 8.1 Symbols
 
-$$
-E_i^{(m)} =
-\frac{1}{n_i}
-\sum_{j=1}^{n_i}
-\left|y_{ij}-\hat{y}_{ij}^{(m)}\right|
-$$
+- `N`: number of represented physical battery cells.
+- `i`: physical-cell index, from 1 to N.
+- `n_i`: number of evaluated records belonging to cell i.
+- `j`: record index within cell i.
+- `y_ij`: observed capacity for record j of cell i.
+- `pred_ij(m)`: predicted capacity from model branch m.
+- `E_i(m)`: mean absolute error for cell i under model branch m.
+- `SUM`: summation over the indicated index range.
+- `ABS`: absolute value.
 
-### 8.2 Record-weighted MAE
+The model branch m is either `baseline` or `history`.
 
-$$
-L_{\mathrm{record}}^{(m)} =
-\frac{\sum_{i=1}^{N}n_i E_i^{(m)}}
-{\sum_{i=1}^{N}n_i}
-$$
+### 8.2 Within-cell mean absolute error
 
-### 8.3 Cell-equally weighted MAE
+For each physical cell, calculate the average absolute prediction error:
 
-$$
-L_{\mathrm{cell}}^{(m)} =
-\frac{1}{N}
-\sum_{i=1}^{N}E_i^{(m)}
-$$
+`E_i(m) = SUM(j=1..n_i, ABS(y_ij - pred_ij(m))) / n_i`
 
-### 8.4 Paired error increments
+This expression is equivalent to averaging the absolute residuals of all evaluated records belonging to the same cell.
 
-Define the within-cell error increment:
+### 8.3 Record-weighted MAE
 
-$$
-d_i =
-E_i^{(\mathrm{history})}
--
-E_i^{(\mathrm{baseline})}
-$$
+Each evaluation record receives equal weight:
+
+`L_record(m) = SUM(i=1..N, n_i * E_i(m)) / SUM(i=1..N, n_i)`
+
+Cells with more evaluation records have greater influence on the aggregate result.
+
+### 8.4 Cell-equally weighted MAE
+
+Each represented physical cell receives equal weight:
+
+`L_cell(m) = SUM(i=1..N, E_i(m)) / N`
+
+This is the arithmetic mean of the within-cell MAEs.
+
+### 8.5 Paired error increments
+
+Define the error increment for each cell after including capacity history:
+
+`d_i = E_i(history) - E_i(baseline)`
 
 The record-weighted increment is:
 
-$$
-\Delta_{\mathrm{record}} =
-\frac{\sum_{i=1}^{N}n_i d_i}
-{\sum_{i=1}^{N}n_i}
-$$
+`Delta_record = SUM(i=1..N, n_i * d_i) / SUM(i=1..N, n_i)`
 
 The cell-equally weighted increment is:
 
-$$
-\Delta_{\mathrm{cell}} =
-\frac{1}{N}\sum_{i=1}^{N}d_i
-$$
+`Delta_cell = SUM(i=1..N, d_i) / N`
 
-Interpretation:
+Under this sign convention:
 
 - Negative increment: lower MAE with history.
 - Positive increment: higher MAE with history.
-- Zero increment: no aggregate MAE change under that evaluation unit.
+- Zero increment: no change in aggregate MAE.
 
-### 8.5 Sign reversal
+### 8.6 Sign reversal
 
-A sign reversal occurs when the increments have opposite nonzero signs:
+A sign reversal occurs when the two increments have opposite nonzero signs:
 
-$$
-\Delta_{\mathrm{record}}
-\cdot
-\Delta_{\mathrm{cell}} < 0
-$$
+`Delta_record * Delta_cell < 0`
 
-The software applies a small numerical tolerance to avoid identifying floating-point rounding effects as sign reversals.
+The implementation uses a small numerical tolerance when checking signs to avoid classifying floating-point rounding effects as meaningful reversals.
 
-A sign reversal is a descriptive result, not a statistical significance test.
+A sign reversal is a descriptive feature of the supplied predictions, not a statistical significance test.
 
-### 8.6 Exact weighting identity
+### 8.7 Exact weighting identity
 
-Define the mean number of records per cell:
+First define the mean number of evaluation records per cell:
 
-$$
-\bar{n} =
-\frac{1}{N}\sum_{i=1}^{N}n_i
-$$
+`n_bar = SUM(i=1..N, n_i) / N`
 
-Define the mean within-cell error increment:
+Define the mean cell-level error increment:
 
-$$
-\bar{d} =
-\frac{1}{N}\sum_{i=1}^{N}d_i
-$$
+`d_bar = SUM(i=1..N, d_i) / N`
 
-Define the population covariance term across cells:
+Define the population covariance term across physical cells:
 
-$$
-C_{nd} =
-\frac{1}{N}
-\sum_{i=1}^{N}
-(n_i-\bar{n})(d_i-\bar{d})
-$$
+`C_nd = SUM(i=1..N, (n_i - n_bar) * (d_i - d_bar)) / N`
 
-The two aggregate increments satisfy the exact identity:
+The difference between the two aggregate increments satisfies:
 
-$$
-\Delta_{\mathrm{record}}
--
-\Delta_{\mathrm{cell}}
-=
-\frac{C_{nd}}{\bar{n}}
-$$
+`Delta_record - Delta_cell = C_nd / n_bar`
 
-Here, $C_{nd}$ is calculated using divisor $N$, not $N-1$.
+The covariance term uses divisor N, rather than N-1.
 
-This equality is an arithmetic identity for the evaluated records. It does not establish that observation frequency causally determines prediction error.
+This identity is exact for the evaluated records. It shows that the difference between aggregation strategies depends on the association between cell-level record counts and cell-level error increments.
 
-Both evaluation units are legitimate for appropriately defined evaluation objectives.
+It does not establish that observation frequency causally determines model errors.
+
+### 8.8 Interpretation
+
+The two evaluation units answer different questions.
+
+Record-weighted evaluation describes average error across evaluated records. Cell-equally weighted evaluation describes average within-cell error across represented physical cells.
+
+The toolkit reports both quantities without selecting a universally preferred model or aggregation strategy.
+
+Formal statistical inference requires additional analysis appropriate to the dependence structure of the data.
 
 ## 9. Output files
 
-Each successful execution generates:
+Each successful command creates three files in the directory specified by `--out`.
 
 | File | Content |
 |---|---|
-| `summary.json` | Aggregate MAEs, paired increments, counts, reversal status, and weighting statistics |
-| `per_cell.csv` | Per-cell record counts and paired model errors |
-| `record_counts.csv` | Frequency distribution of record counts across cells |
+| `summary.json` | Aggregate MAEs, increments, counts, reversal status, and weighting statistics |
+| `per_cell.csv` | Per-cell record counts and paired errors |
+| `record_counts.csv` | Distribution of record counts across cells |
 
-Example output layout:
+Example:
 
 ```text
 audit_results/
-├── rf/
-│   ├── summary.json
-│   ├── per_cell.csv
-│   └── record_counts.csv
-└── ridge/
-    ├── summary.json
-    ├── per_cell.csv
-    └── record_counts.csv
+  rf/
+    summary.json
+    per_cell.csv
+    record_counts.csv
+  ridge/
+    summary.json
+    per_cell.csv
+    record_counts.csv
 ```
+
+The output files support independent inspection of the paired evaluation results.
 
 ## 10. Automated testing
 
-Run:
+Run from the repository root:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The test suite addresses error aggregation, sign reversals, numerical identities, unit conversion, missing observations, record identifiers, and reference examples.
+Tests cover error aggregation, sign reversals, numerical identities, capacity-unit conversion, missing observations, duplicate identifiers, input validation, and reference predictions.
 
-GitHub Actions successfully completed the configured test jobs on Python 3.10, 3.11, and 3.12 for the v0.1.2 release.
+GitHub Actions successfully completed the configured test jobs for Python 3.10, 3.11, and 3.12 for the v0.1.2 release.
 
-Passing software tests does not independently validate the original model training or prove transferability to other battery datasets.
+Passing the software tests does not independently validate the original model-training pipeline or prove transferability to other battery datasets.
 
-## 11. Data provenance
+## 11. Data sources and provenance
 
-### KIT source dataset
+### 11.1 KIT dataset
 
-The demonstration predictions are derived from the KIT Luh–Blank battery aging dataset.
+The example predictions were derived from the publicly available KIT Luh-Blank battery aging dataset.
 
-Original data DOI:
+Original source:
 
 https://doi.org/10.35097/1969
 
-The bundled CSV examples are derived held-out prediction records, not newly collected laboratory measurements.
+The examples are derived held-out prediction records, not newly measured laboratory data.
 
-### Stanford source dataset
+The source dataset is subject to its original attribution and reuse terms.
 
-The associated research also uses a separately collected Stanford battery aging dataset:
+### 11.2 Stanford dataset
+
+The associated research also examines an independent Stanford battery aging dataset.
+
+Original source:
 
 https://doi.org/10.17605/OSF.IO/J2SN4
 
-The current public toolkit does not bundle the Stanford raw measurements or complete external-validation scripts.
+The public toolkit repository does not include the Stanford raw measurements or complete external-validation scripts.
 
-Stanford future-capacity analysis and KIT retrospective weighting sensitivity are distinct evaluation tasks.
+The Stanford future-capacity analysis is a distinct task and does not independently replicate the retrospective KIT weighting reversal.
 
-For source attribution, licensing conditions, and processing provenance, see [DATA_PROVENANCE.md](DATA_PROVENANCE.md).
+Further information is available in [DATA_PROVENANCE.md](DATA_PROVENANCE.md).
 
 ## 12. Reproducibility scope
 
-This public repository supports:
+The public repository supports:
 
-1. Installation and execution of the toolkit.
-2. Automated software testing.
-3. Reproduction of selected KIT paired MAE comparisons from bundled prediction files.
-4. Inspection of per-cell errors and record-count distributions.
-5. Verification of the exact weighting identity.
+1. Installing and running the evaluation toolkit.
+2. Executing automated software tests.
+3. Reproducing selected paired MAE comparisons from bundled KIT-derived predictions.
+4. Examining per-cell error and record-count distributions.
+5. Verifying the exact weighting identity.
 
-The public repository does not currently include complete workflows for:
+The repository does not currently include complete workflows for:
 
-- Raw KIT data reconstruction.
+- Raw KIT measurement reconstruction.
 - Original model training and hyperparameter selection.
-- Full hierarchical resampling and model refitting.
+- Full hierarchical resampling and refitting.
 - Stanford raw-data processing and external prediction.
-- Generation of every manuscript figure and supplementary result.
+- Recreating all manuscript figures and supplementary results.
 
-Therefore, this toolkit is not an end-to-end reproducibility archive of the entire associated manuscript.
+This repository is therefore a reusable evaluation toolkit, not a full end-to-end reproduction archive for the associated research.
 
 ## 13. Limitations
 
-- The outputs depend on the supplied prediction records.
-- A sign reversal does not itself establish statistical significance.
-- The toolkit does not independently detect model-training leakage.
-- Observation-count associations are not causal evidence.
-- It does not establish universal conclusions across battery chemistries or laboratories.
-- It does not make operational battery-safety decisions.
+The toolkit has the following limitations:
 
-Scientific inference should account for repeated observations within physical cells and possible dependencies among cells sharing experimental conditions.
+- Results depend on the supplied evaluation records.
+- A sign reversal is not itself a statistical significance test.
+- The toolkit does not verify that model training was leakage-free.
+- Associations between observation counts and error changes are not causal evidence.
+- Results are not automatically transferable to other battery chemistries or laboratories.
+- The toolkit does not provide battery safety or operational decisions.
+
+Scientific inference should account for repeated observations within cells and potential dependencies among cells sharing experimental conditions.
 
 ## 14. Repository structure
 
 ```text
 weighting-audit/
-├── .github/
-│   └── workflows/
-├── weighting_audit/
-│   ├── __init__.py
-│   ├── core.py
-│   └── cli.py
-├── tests/
-├── examples/
-├── DATA_PROVENANCE.md
-├── CITATION.cff
-├── README.md
-├── README_中文.md
-├── pyproject.toml
-├── LICENSE
-└── .gitignore
+  .github/
+    workflows/
+  weighting_audit/
+    __init__.py
+    core.py
+    cli.py
+  tests/
+  examples/
+  DATA_PROVENANCE.md
+  CITATION.cff
+  README.md
+  README_中文.md
+  pyproject.toml
+  LICENSE
+  .gitignore
 ```
 
 ## 15. License and authors
 
-The authors' original software code is released under the MIT License; see [LICENSE](LICENSE).
+The original software implementation is distributed under the [MIT License](LICENSE).
 
-Third-party measurement datasets remain subject to their original licensing and attribution requirements.
+Third-party datasets remain subject to their respective attribution, licensing, and redistribution terms.
 
 **Authors:** Jialong Zhou and Long Lin
 
 ## 16. Software citation
 
-For work using this software release, cite:
+For research using this archived software version, cite:
 
 Zhou, J., and Lin, L. (2026). *weighting-audit: Evaluation-unit sensitivity auditing for battery capacity prediction* (Version 0.1.2) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24642344
 
-Version-specific source code:
+Fixed GitHub release:
 
 https://github.com/suxvuw-regzu2-sivfIm/weighting-audit/releases/tag/v0.1.2
 
-The version-specific DOI should be preferred when reproducing the evaluation results associated with this release.
+The version-specific DOI is preferred when reproducing analyses associated with this software release.
